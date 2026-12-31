@@ -7,3 +7,6 @@ minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - miaoda-sc-plugin
   - miaoda-react-devkit
+strictDepBuilds: false
+allowBuilds:
+  esbuild: true
