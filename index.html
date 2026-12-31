@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>网页文档编辑器</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- 白屏自愈兜底：JS 未渲染时显示原因并提供清缓存重试 -->
+    <div id="boot-fallback" style="display:none;position:fixed;inset:0;align-items:center;justify-content:center;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#f5f5f7;color:#1d1d1f;text-align:center;padding:24px;z-index:9999;">
+      <div style="max-width:480px;">
+        <h2 style="margin:0 0 12px;font-size:20px;">页面加载失败</h2>
+        <p id="boot-msg" style="margin:0 0 20px;font-size:14px;color:#6e6e73;line-height:1.6;">页面未能正常加载，可能是浏览器缓存了旧版本或资源加载失败。</p>
+        <button id="boot-reload" style="padding:10px 24px;font-size:14px;background:#4f46e5;color:#fff;border:none;border-radius:8px;cursor:pointer;">清除缓存并重新加载</button>
+        <p id="boot-cache-hint" style="margin-top:14px;font-size:12px;color:#6e6e73;"></p>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var fb = document.getElementById('boot-fallback');
+        var msg = document.getElementById('boot-msg');
+        var btn = document.getElementById('boot-reload');
+        var hint = document.getElementById('boot-cache-hint');
+        var errors = [];
+        function esc(s) { return String(s).replace(/[<>&]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]; }); }
+        function record(text) { if (text) errors.push(text); }
+        function hardReload() {
+          var u = location.href.split('?')[0];
+          var q = '_nocache=' + Date.now();
+          location.href = u + (u.indexOf('?') > -1 ? '&' : '?') + q;
+        }
+        function unregisterServiceWorkers() {
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (regs) {
+              regs.forEach(function (r) { r.unregister(); });
+            }).catch(function () {});
+          }
+        }
+        function reloadWithClear() {
+          unregisterServiceWorkers();
+          try {
+            if (window.localStorage) localStorage.clear();
+            if (window.sessionStorage) sessionStorage.clear();
+          } catch (e) {}
+          if (window.caches && caches.keys) {
+            caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).finally(function () { hardReload(); });
+          } else {
+            hardReload();
+          }
+        }
+        if (btn) btn.addEventListener('click', reloadWithClear);
+        // 仅记录关键资源（脚本/样式）加载失败
+        window.addEventListener('error', function (e) {
+          var t = e.target;
+          if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) {
+            record('资源加载失败：' + esc(t.src || t.href));
+          }
+        }, true);
+        // 记录 JS 运行时错误
+        window.addEventListener('error', function (e) {
+          if (e.message && !(e.target && e.target.tagName)) {
+            record('脚本错误：' + esc(e.message) + (e.filename ? '（' + esc(e.filename) + ':' + e.lineno + '）' : ''));
+          }
+        });
+        // 记录 Promise 未处理拒绝
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e.reason && e.reason.message ? e.reason.message : e.reason;
+          record('未处理异常：' + esc(r));
+        });
+        function checkBoot() {
+          var root = document.getElementById('root');
+          if (root && root.children.length > 0) return; // 正常渲染时不干预
+          var loadedScripts = Array.from(document.querySelectorAll('script[src]')).map(function(s){ return s.src; }).join('<br>');
+          var body = '';
+          if (errors.length > 0) {
+            body = '页面未能渲染，检测到以下错误：<br><br>' + errors.map(function (e) { return e; }).join('<br><br>') + '<br><br><b>当前加载的脚本：</b><br>' + esc(loadedScripts || '（无）');
+          } else {
+            body = '页面长时间未渲染，可能是脚本被拦截或浏览器缓存了旧版本。';
+          }
+          body += '<br><br>👉 请点击下方按钮清除缓存后重试；若仍失败，请打开 F12 控制台查看版本信息并截图反馈。';
+          if (msg) msg.innerHTML = body;
+          if (hint) hint.textContent = '提示：也可尝试 Ctrl+Shift+Delete（Mac: Cmd+Shift+Delete）清除"缓存的图片和文件"后刷新。';
+          if (fb) fb.style.display = 'flex';
+        }
+        if (document.readyState === 'loading') {
+          document.addEventListener('DOMContentLoaded', function () { setTimeout(checkBoot, 6000); });
+        } else {
+          setTimeout(checkBoot, 6000);
+        }
+      })();
+    </script>
+    <script type="module" src="/src/entry.tsx"></script>
+  </body>
+</html>

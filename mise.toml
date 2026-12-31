@@ -1,0 +1,18 @@
+#:schema https://docs.mise.dev/reference/configuration/schema.json
+
+[tools]
+node = "20"
+pnpm = "10"
+
+[tasks.install]
+run = "pnpm install --no-frozen-lockfile"
+
+[tasks.dev]
+run = "pnpm exec vite --config vite.config.ts --host 0.0.0.0 --port 3015 --strictPort"
+
+[tasks.build]
+run = "pnpm exec vite build --config vite.config.ts"
+
+[meoo.deploy]
+mode = "static"
+output = "dist"
